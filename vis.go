@@ -765,6 +765,20 @@ func (m *Vis) Exe_Colon_detab() {
   }
 }
 
+func (m *Vis) Exe_Colon_entab() {
+
+  if( 6 < m_rbuf.LenB() ) {
+    S := m_rbuf.to_str()
+    if tab_sz, err := strconv.Atoi( S[6:] ); err != nil {
+      m.CmdLineMessage( fmt.Sprintf("Could not convert to int: %s", S[6:]) )
+    } else {
+      if( 0 < tab_sz && tab_sz <= 32 ) {
+        m.CV().p_fb.AddTabs( tab_sz )
+      }
+    }
+  }
+}
+
 func (m *Vis) Exe_Colon_decoding() {
 
   if( 4 <= m_rbuf.LenB() ) {
@@ -1348,9 +1362,6 @@ func ( m *Vis ) Handle_Colon_Cmd() {
     } else if( m_rbuf.EqualStr("pwd") )      { m.GetCWD()
     } else if( m_rbuf.StartsWith("cd") )     { m.Ch_Dir()
     } else if( IsDigit(rune(m_rbuf.GetB(0)))){ m.MoveToLine()
-    } else if( m_rbuf.GetB(0)=='b' )         { m.Exe_Colon_b()
-    } else if( m_rbuf.GetB(0)=='e' )         { m.Exe_Colon_e()
-    } else if( m_rbuf.GetB(0)=='w' )         { m.Exe_Colon_w()
     } else if( m_rbuf.EqualStr("map") )      { m.MapStart()
     } else if( m_rbuf.EqualStr("showmap") )  { m.MapShow()
     } else if( m_rbuf.EqualStr("dos2unix") ) { m.Exe_Colon_dos2unix()
@@ -1361,11 +1372,15 @@ func ( m *Vis ) Handle_Colon_Cmd() {
     } else if( m_rbuf.EqualStr("cs4") )      { m.Set_Color_Scheme_4()
     } else if( m_rbuf.StartsWith("syn=") )   { m.Set_Syntax()
     } else if( m_rbuf.StartsWith("detab=") ) { m.Exe_Colon_detab()
+    } else if( m_rbuf.StartsWith("entab=") ) { m.Exe_Colon_entab()
     } else if( m_rbuf.StartsWith("dec=") )   { m.Exe_Colon_decoding()
     } else if( m_rbuf.EqualStr("strip") )    { m.Exe_Colon_strip_escape_seqs()
     } else if( m_rbuf.EqualStr("cover") )    { m.colon_view.Cover()
     } else if( m_rbuf.EqualStr("coverkey") ) { m.colon_view.CoverKey()
     } else if( m_rbuf.EqualStr("showcover") ){ m.colon_view.ShowCoverKey()
+    } else if( m_rbuf.GetB(0)=='b' )         { m.Exe_Colon_b()
+    } else if( m_rbuf.GetB(0)=='e' )         { m.Exe_Colon_e()
+    } else if( m_rbuf.GetB(0)=='w' )         { m.Exe_Colon_w()
     } else {
       m.CV().PrintCursor()
     }
@@ -1621,7 +1636,32 @@ func (m *Vis) CmdLineMessage( msg string ) {
 }
 
 func (m *Vis) Window_Message( msg string ) {
-  // FIXME:
+
+  var p_MB *FileBuf = m.views[0].Get( m_MSG_FILE ).p_fb
+
+  // Clear Message Buffer:
+  for( 0 < p_MB.NumLines() ) { p_MB.PopLine() }
+
+  // Add msg to p_MB
+  var p_FL *FLine;
+//const unsigned MSB_BUF_LEN = strlen( msg );
+  for k:=0; k<len(msg); k++ {
+    if( nil==p_FL ) { p_FL = new( FLine ) }
+
+    B := msg[k]
+
+    if( B == '\n' ) { p_MB.PushLP( p_FL ); p_FL = nil
+    } else          { p_FL.PushB( B )
+    }
+  }
+  // Make sure last borrowed line gets put into Message Buffer:
+  if( nil != p_FL ) { p_MB.PushLP( p_FL ) }
+
+  // Initially, put cursor at top of Message Buffer:
+  var pV *FileView = m.views[m.win].Get( m_MSG_FILE )
+  pV.Clear_Context();
+
+  m.GoToMsgBuffer()
 }
 
 func (m *Vis) Speed_up_scrolling( _kr Key_rune, _handler CmdFunc2 ) (bool, Key_rune) {

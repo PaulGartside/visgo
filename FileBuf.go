@@ -808,6 +808,17 @@ func (m *FileBuf) RemoveLP( l_num int ) *FLine {
   return p_fl
 }
 
+func (m *FileBuf) PopLine() *FLine {
+
+  var p_fl *FLine;
+  var NUM_LINES int = m.NumLines()
+
+  if( 0 < NUM_LINES ) {
+    p_fl = m.RemoveLP( NUM_LINES-1 )
+  }
+  return p_fl
+}
+
 // Remove from FileBuf and return the rune at line l_num and position c_num
 //
 func (m *FileBuf) RemoveB( l_num, c_num int ) byte {
@@ -1551,7 +1562,7 @@ func (m *FileBuf) RemoveTabs_from_line( ln, tab_sz int ) int {
 
   p_fl := m.lines.GetLP(ln)
   LL := p_fl.LenB()
-  cnum_t := 0 // char number with respect to tabs
+  cnum_t := 0 // char number with respect to previous tab position
 
   for p:=0; p<LL; p++ {
     B := p_fl.GetB( p )
@@ -1596,6 +1607,85 @@ func (m *FileBuf) RemoveSpcs_from_EOL( ln int ) int {
     }
   }
   return spaces_removed
+}
+
+func (m *FileBuf) AddTabs( tab_sz int ) {
+
+  num_tabs_added := 0
+
+  NUM_LINES := m.lines.Len()
+
+  for ln:=0; ln<NUM_LINES; ln++ {
+    num_tabs_added += m.AddTabs_to_line( ln, tab_sz )
+  }
+  if( 0 < num_tabs_added ) {
+    m.Update()
+    m_vis.CmdLineMessage( fmt.Sprintf("added %v tabs", num_tabs_added ) )
+  } else {
+    m_vis.CmdLineMessage("No tabs added")
+  }
+}
+
+// Returns number of tabs added
+//func (m *FileBuf) AddTabs_to_line( ln, tab_sz int ) int {
+//  tabs_added := 0
+//
+//  p_fl := m.lines.GetLP(ln)
+//  LL := p_fl.LenB()
+//  consecutive_spaces := 0
+//
+//  for p:=0; p<LL; p++ {
+//    B := p_fl.GetB( p )
+//
+//    if( B == ' ' ) {
+//      consecutive_spaces += 1
+//      if( consecutive_spaces == tab_sz ) {
+//        consecutive_spaces = 0
+//        m.SetB( ln, p-tab_sz+1, '\t', false )
+//        tabs_added++
+//        for k:=1; k<tab_sz; k++ {
+//          m.RemoveB( ln, p-tab_sz+2)
+//          LL--
+//        }
+//        p -= tab_sz-1
+//      }
+//    } else {
+//      consecutive_spaces = 0
+//    }
+//  }
+//  return tabs_added
+//}
+
+// Returns number of tabs added
+func (m *FileBuf) AddTabs_to_line( ln, tab_sz int ) int {
+  tabs_added := 0
+
+  p_fl := m.lines.GetLP(ln)
+  LL := p_fl.LenB()
+  prior_consecutive_spaces := 0
+
+  tp := 0 // Tab position
+  for p:=0; p<LL; p++ {
+    B := p_fl.GetB( p )
+
+    if( (1<prior_consecutive_spaces) && (0 < tp) && 0==(tp%tab_sz) ) {
+      m.SetB( ln, p-prior_consecutive_spaces, '\t', false )
+      tabs_added++
+      for k:=1; k<prior_consecutive_spaces; k++ {
+        m.RemoveB( ln, p-prior_consecutive_spaces+1)
+        LL--
+      }
+      p -= prior_consecutive_spaces-1
+      prior_consecutive_spaces = 0
+    }
+    if( B == ' ' ) {
+      prior_consecutive_spaces++
+    } else {
+      prior_consecutive_spaces = 0
+    }
+    tp++
+  }
+  return tabs_added
 }
 
 func (m *FileBuf) dos2unix() {
