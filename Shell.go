@@ -4,7 +4,7 @@ package main
 import (
   "fmt"
   "os/exec"
-  "unicode/utf8"
+//"unicode/utf8"
   "strings"
 )
 
@@ -16,8 +16,6 @@ type Shell struct {
   cmd_name string
   cmd_args []string
 
-//hash_divider [40]rune
-//line_divider [40]rune
   hash_divider string
   line_divider string
 
@@ -35,12 +33,6 @@ func (m *Shell) Init( p_fb *FileBuf ) {
 
   m.pfb = p_fb
 
-  // Fill in divideer
-//for k:=0; k<40; k++ {
-//  m.hash_divider[k] = '#'
-//  m.line_divider[k] = '-'
-//  m.pfb.PushR( 0, '#' )
-//}
   m.hash_divider = "########################################"
   m.line_divider = "----------------------------------------" 
   m.pfb.RemoveLP( 0 ) //< Remove first line which is empty
@@ -167,60 +159,67 @@ func (m *Shell) Concatenate_cmd_lines( first_line int ) string {
   return concatinated_str
 }
 
+//func (m *Shell) Get_cmd_name_args( concatinated_str string ) bool {
+//  got_cmd := false
+//  concatinated_str_len := len(concatinated_str)
+//  var sb strings.Builder
+//  var R rune
+//  var k, R_sz int
+//
+//  for k=0; k<concatinated_str_len; k+=R_sz {
+//    R,R_sz = utf8.DecodeRuneInString(concatinated_str[k:])
+//    if( IsSpace( R ) ) {
+//      break
+//    } else {
+//      sb.WriteRune( R )
+//    }
+//  }
+//  m.cmd_name = sb.String()
+//  got_cmd = true
+//
+//  sb.Reset()
+//  done := false
+//  for( !done ) {
+//    // Skip past white space:
+//    for ; k<concatinated_str_len; k+=R_sz {
+//      R,R_sz = utf8.DecodeRuneInString(concatinated_str[k:])
+//      if( !IsSpace( R ) ) {
+//        break
+//      }
+//    }
+//    for ; k<concatinated_str_len; k+=R_sz {
+//      R,R_sz = utf8.DecodeRuneInString(concatinated_str[k:])
+//      if( IsSpace( R ) ) {
+//        cmd_arg := sb.String()
+//        sb.Reset()
+//        m.cmd_args = append( m.cmd_args, cmd_arg )
+//        k+=R_sz
+//        break
+//      } else {
+//        sb.WriteRune( R )
+//      }
+//    }
+//    if( concatinated_str_len <= k ) {
+//      done = true
+//      cmd_arg := sb.String()
+//      if( 0<len(cmd_arg) ) {
+//        m.cmd_args = append( m.cmd_args, cmd_arg )
+//      }
+//    }
+//  }
+//  return got_cmd
+//}
+
 func (m *Shell) Get_cmd_name_args( concatinated_str string ) bool {
-  got_cmd := false
-  concatinated_str_len := len(concatinated_str)
-  var sb strings.Builder
-  var R rune
-  var k, R_sz int
+  m.cmd_name = "bash"
+  m.cmd_args = append( m.cmd_args, "-c" )
+  m.cmd_args = append( m.cmd_args, concatinated_str )
 
-  for k=0; k<concatinated_str_len; k+=R_sz {
-    R,R_sz = utf8.DecodeRuneInString(concatinated_str[k:])
-    if( IsSpace( R ) ) {
-      break
-    } else {
-      sb.WriteRune( R )
-    }
-  }
-  m.cmd_name = sb.String()
-  got_cmd = true
-
-  sb.Reset()
-  done := false
-  for( !done ) {
-    // Skip past white space:
-    for ; k<concatinated_str_len; k+=R_sz {
-      R,R_sz = utf8.DecodeRuneInString(concatinated_str[k:])
-      if( !IsSpace( R ) ) {
-        break
-      }
-    }
-    for ; k<concatinated_str_len; k+=R_sz {
-      R,R_sz = utf8.DecodeRuneInString(concatinated_str[k:])
-      if( IsSpace( R ) ) {
-        cmd_arg := sb.String()
-        sb.Reset()
-        m.cmd_args = append( m.cmd_args, cmd_arg )
-        k+=R_sz
-        break
-      } else {
-        sb.WriteRune( R )
-      }
-    }
-    if( concatinated_str_len <= k ) {
-      done = true
-      cmd_arg := sb.String()
-      if( 0<len(cmd_arg) ) {
-        m.cmd_args = append( m.cmd_args, cmd_arg )
-      }
-    }
-  }
-  return got_cmd
+  return true
 }
 
 func (m *Shell) Run_Cmd() {
   // Add ######################################
-//m.pfb.PushLSR( m.hash_divider[:] )
   m.pfb.PushStr( m.hash_divider )
 
   var p_cmd *exec.Cmd = exec.Command( m.cmd_name, m.cmd_args... )
@@ -237,13 +236,11 @@ func (m *Shell) Run_Cmd() {
   m.Print_output_str( stdout_str )
 
   if( 0<len(stdout_str) && 0<len(stderr_str) ) {
-  //m.pfb.PushLSR( m.line_divider[:] )
     m.pfb.PushStr( m.line_divider )
   }
   m.Print_output_str( stderr_str )
 
   if( err != nil ) {
-  //m.pfb.PushLSR( m.line_divider[:] )
     m.pfb.PushStr( m.line_divider )
     err_msg := fmt.Sprintf("%v: %s", err, m.concatinated_cmd)
     p_fl := new( FLine )
@@ -254,7 +251,6 @@ func (m *Shell) Run_Cmd() {
 }
 
 func (m *Shell) Handle_Err( err error ) {
-//m.pfb.PushLSR( m.line_divider[:] )
   m.pfb.PushStr( m.line_divider )
   err_msg := fmt.Sprintf("%v: %s", err, m.concatinated_cmd)
   p_fl := new( FLine )
@@ -300,20 +296,6 @@ func (m *Shell) Wait_Done() {
   m.p_wait_done_chan <- m.p_cmd.Wait()
 }
 
-//func (m *Shell) Print_output_str( out_str string ) {
-//
-//  p_fl := new( FLine )
-//  for _,R := range out_str {
-//    if( R == '\n' ) {
-//      m.pfb.PushLP( p_fl )
-//      p_fl = new( FLine )
-//    } else {
-//      p_fl.PushR( R )
-//    }
-//  }
-//  if( 0 < p_fl.LenB() ) { m.pfb.PushLP( p_fl ) }
-//}
-
 func (m *Shell) Print_output_str( out_str string ) {
 
   p_fl := new( FLine )
@@ -332,7 +314,6 @@ func (m *Shell) Print_output_str( out_str string ) {
 
 func (m *Shell) Add_Divider() {
   // Add ###################################### followed by empty line
-//m.pfb.PushLSR( m.hash_divider[:] )
   m.pfb.PushStr( m.hash_divider )
   m.pfb.PushLE()
 }
@@ -359,25 +340,23 @@ func (m *Shell) Run_Non_Blocking() {
       m.Handle_Cmd_Done( err )
 
     default:
-      m.Run_Non_Blocking_Read_Display_Stdout()
+      m.Run_Non_Blocking_Read_Display_Stdout( true )
   }
 }
 
 func (m *Shell) Handle_Cmd_Done( err error ) {
 
-  stdout_str := m.Run_Non_Blocking_Read_Display_Stdout()
+  stdout_str := m.Run_Non_Blocking_Read_Display_Stdout( false )
   stderr_str := m.sb_stderr.String()
 
   m.sb_stderr.Reset()
 
   if( 0<len(stdout_str) && 0<len(stderr_str) ) {
-  //m.pfb.PushLSR( m.line_divider[:] )
     m.pfb.PushStr( m.line_divider )
   }
   m.Print_output_str( stderr_str )
 
   if( err != nil ) {
-  //m.pfb.PushLSR( m.line_divider[:] )
     m.pfb.PushStr( m.line_divider )
     err_msg := fmt.Sprintf("%v: %s", err, m.concatinated_cmd)
     p_fl := new( FLine )
@@ -388,7 +367,7 @@ func (m *Shell) Handle_Cmd_Done( err error ) {
   m.Clean_Up();
 }
 
-func (m *Shell) Run_Non_Blocking_Read_Display_Stdout() string {
+func (m *Shell) Run_Non_Blocking_Read_Display_Stdout( update_fb bool ) string {
 
   // Note that the following two lines is a potential race condition.
   // The started command will be putting stdout into m.sb_stdout.
@@ -399,6 +378,11 @@ func (m *Shell) Run_Non_Blocking_Read_Display_Stdout() string {
   m.sb_stdout.Reset()
   m.Print_output_str( stdout_str )
 
+  if( update_fb ) {
+    NUM_LINES := m.pfb.NumLines()
+    m.p_fv.GoToCrsPos_NoWrite( NUM_LINES-1, 0 )
+    m.pfb.Update()
+  }
   return stdout_str
 }
 
